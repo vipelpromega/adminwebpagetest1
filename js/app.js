@@ -64,6 +64,9 @@
       case "solo_consola": return "El rol de Fundador solo se asigna desde la Consola.";
       case "demasiados_roles": return "Ya hay demasiados roles (máximo 40).";
       case "no_existe": return "Ese rol ya no existe.";
+      case "automatico": return "Las insignias de antigüedad se dan solas; no se asignan a mano.";
+      case "fundador": return "No se puede eliminar la cuenta del Fundador.";
+      case "estado": return "Estado no válido.";
       case "espera": return "Demasiados intentos. Espera " + (r.segundos || 60) + " s.";
       case "permiso": return "El servidor rechazó la petición.";
       case "sin_script": return "El servidor no está listo: falta ejecutar supabase/schema.sql en Supabase.";
@@ -88,6 +91,7 @@
     consola: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
     autenticacion: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M14 9l2 2"/>',
     perfiles: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M18 14.2c2.3.3 3.8 2.2 3.8 4.8"/>',
+    solicitudes: '<path d="M4 5h16v11H8l-4 4V5z"/><path d="M8 9.5h8M8 12.5h5"/>',
     roles: '<path d="M12 3l7 3v5c0 4.4-2.9 8.2-7 10-4.1-1.8-7-5.6-7-10V6l7-3z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
     registros: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
     red: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
@@ -161,7 +165,9 @@
     desbloquear: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-1.9"/>',
     clave: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/>',
     suspender: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
-    reactivar: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'
+    reactivar: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+    descartar: '<path d="M6 6l12 12M18 6L6 18"/>',
+    cuenta_borrar: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.5 2.8-6 6.5-6 1.5 0 2.8.4 3.8 1.1"/><path d="M16 17l5 0"/>'
   };
   function iconizar(b, ic, tip) {
     tip = tip || b.textContent;
@@ -364,6 +370,7 @@
     { id: "consola", nombre: "Consola", sub: "Comandos seguros (no hay SQL libre)", render: vistaConsola },
     { id: "autenticacion", nombre: "Autenticación", sub: "Crear claves de registro", render: vistaAutenticacion },
     { id: "perfiles", nombre: "Perfiles", sub: "Claves, cuentas y lo que hacen", render: vistaPerfiles },
+    { id: "solicitudes", nombre: "Solicitudes", sub: "Reportes, eliminación de cuentas y recuperación", render: vistaSolicitudes },
     { id: "roles", nombre: "Roles", sub: "Crear, editar y borrar roles", render: vistaRoles },
     { id: "registros", nombre: "Registros", sub: "Historial de acciones", render: vistaRegistros },
     { id: "red", nombre: "Red", sub: "Intentos fallidos, bloqueos y latencia", render: vistaRed }
@@ -436,6 +443,22 @@
       else enlaces[id].removeAttribute("aria-current");
     });
     v.render(principal, g);
+    if (v.id !== "solicitudes") actualizarPendientes();
+  }
+
+  // Número de solicitudes pendientes junto al botón «Solicitudes» de la barra
+  function marcarPendientes(n) {
+    var a = enlaces && enlaces.solicitudes; if (!a) return;
+    var b = a.querySelector(".nav-badge");
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) { b = el("span", { class: "nav-badge", "aria-hidden": "true" }); a.appendChild(b); }
+    b.textContent = n > 9 ? "9+" : String(n);
+    var t = "Solicitudes (" + n + " pendientes)"; a.setAttribute("aria-label", t); a.setAttribute("data-tooltip", t);
+  }
+  function actualizarPendientes() {
+    api("admin_listar_solicitudes", { p_tipo: null, p_estado: "pendiente", p_limite: 1 }).then(function (r) {
+      if (r.ok && r.pendientes) marcarPendientes((r.pendientes.reporte || 0) + (r.pendientes.eliminacion || 0) + (r.pendientes.recuperacion || 0));
+    });
   }
 
   /* ---------- Panel ---------- */
@@ -894,9 +917,9 @@
           if (!lr.ok) { zona.appendChild(el("p", { class: "f-error", role: "alert" }, msg(lr))); return; }
           var err = el("p", { class: "f-error", role: "alert" });
           lr.roles.forEach(function (r) {
-            var b = el("button", { type: "button", class: "rol-chip" + (tiene[r.id] ? " activo" : ""), "aria-pressed": String(!!tiene[r.id]), title: r.id === "fundador" ? "Solo se asigna desde la Consola" : null },
+            var b = el("button", { type: "button", class: "rol-chip" + (tiene[r.id] ? " activo" : ""), "aria-pressed": String(!!tiene[r.id]), title: r.id === "fundador" ? "Solo se asigna desde la Consola" : r.insignia ? "Se da sola según la antigüedad de la cuenta" : null },
               iconoRolNodo(r, 18), el("span", {}, r.nombre), tiene[r.id] ? el("span", { class: "rol-chip-marca", "aria-hidden": "true" }, "✓") : null);
-            if (r.id === "fundador") b.disabled = true;
+            if (r.id === "fundador" || r.insignia) b.disabled = true;
             b.addEventListener("click", function () {
               var dar = !tiene[r.id];
               pedirMaestra({
@@ -1411,7 +1434,7 @@
           lista.appendChild(el("div", { class: "rol-fila" },
             iconoRolNodo(x, 40),
             el("div", { class: "rol-datos" },
-              el("div", { class: "rol-nombre" }, x.nombre, x.sistema ? el("span", { class: "badge" }, "Sistema") : null),
+              el("div", { class: "rol-nombre" }, x.nombre, x.insignia ? el("span", { class: "badge" }, "Insignia automática") : x.sistema ? el("span", { class: "badge" }, "Sistema") : null),
               el("div", { class: "muted" }, x.descripcion || "Sin descripción"),
               el("div", { class: "muted rol-meta" }, "Prioridad " + x.prioridad + " · " + x.usuarios + (x.usuarios === 1 ? " cuenta" : " cuentas"))),
             el("div", { class: "acciones" }, editar, borrar)));
@@ -1422,13 +1445,103 @@
     cargar();
   }
 
+
+  /* ---------- Solicitudes: reportes, eliminación de cuenta y recuperación ---------- */
+  var TIPOS_SOL = { reporte: "Reporte", eliminacion: "Eliminación de cuenta", recuperacion: "Recuperación de cuenta" };
+  function vistaSolicitudes(c, g) {
+    var tipo = null, estado = "pendiente";
+    var lista = el("div", { class: "sol-lista" }, el("p", { class: "muted" }, "Cargando…"));
+    var aviso = el("p", { class: "f-error", role: "alert" });
+    var barraTipo = el("div", { class: "segmented", role: "group", "aria-label": "Tipo de solicitud" });
+    var barraEstado = el("div", { class: "segmented", role: "group", "aria-label": "Estado" });
+    var botonesTipo = {}, botonesEstado = {};
+    var refrescar = iconizar(el("button", { type: "button", class: "btn secondary" }, "Actualizar"), "refresh");
+    [["", "Todas"], ["reporte", "Reportes"], ["eliminacion", "Eliminación"], ["recuperacion", "Recuperación"]].forEach(function (p) {
+      var b = el("button", { type: "button", class: "seg", "aria-pressed": "false" }, p[1]);
+      b.addEventListener("click", function () { tipo = p[0] || null; pintarFiltros(); cargar(); });
+      botonesTipo[p[0]] = { b: b, base: p[1] }; barraTipo.appendChild(b);
+    });
+    [["pendiente", "Pendientes"], ["cerradas", "Cerradas"]].forEach(function (p) {
+      var b = el("button", { type: "button", class: "seg", "aria-pressed": "false" }, p[1]);
+      b.addEventListener("click", function () { estado = p[0]; pintarFiltros(); cargar(); });
+      botonesEstado[p[0]] = b; barraEstado.appendChild(b);
+    });
+    function pintarFiltros() {
+      Object.keys(botonesTipo).forEach(function (k) { var on = (k || null) === tipo; botonesTipo[k].b.classList.toggle("activo", on); botonesTipo[k].b.setAttribute("aria-pressed", String(on)); });
+      Object.keys(botonesEstado).forEach(function (k) { var on = k === estado; botonesEstado[k].classList.toggle("activo", on); botonesEstado[k].setAttribute("aria-pressed", String(on)); });
+    }
+    c.appendChild(el("div", { class: "vista" }, el("div", { class: "barra-herramientas" }, barraTipo, barraEstado, refrescar), aviso, lista));
+    function tarjeta(x) {
+      var nombre = function (u) { return el("strong", {}, u ? "@" + u : "(cuenta borrada)"); };
+      var titulo;
+      if (x.tipo === "reporte") titulo = el("div", { class: "sol-titulo" }, nombre(x.de_usuario), " reportó a ", nombre(x.contra_usuario));
+      else if (x.tipo === "eliminacion") titulo = el("div", { class: "sol-titulo" }, nombre(x.de_usuario), " pide eliminar su cuenta");
+      else titulo = el("div", { class: "sol-titulo" }, "Recuperación de ", nombre(x.de_usuario), x.de_existe ? null : el("span", { class: "badge bloqueo" }, "La cuenta no existe"));
+      var acciones = el("div", { class: "acciones" });
+      var cierre = function (nuevo) {
+        return function () {
+          aviso.textContent = "";
+          api("admin_cerrar_solicitud", { p_id: x.id, p_estado: nuevo }).then(function (r) {
+            if (g !== generacion) return;
+            if (!r.ok) { aviso.textContent = r.error === "no_existe" ? "Esa solicitud ya fue atendida." : msg(r); cargar(); return; }
+            cargar();
+          });
+        };
+      };
+      if (x.estado === "pendiente") {
+        var ok = iconizar(el("button", { type: "button", class: "btn secondary" }, "Marcar como resuelta"), "check"); ok.addEventListener("click", cierre("resuelta"));
+        var no = iconizar(el("button", { type: "button", class: "btn secondary" }, "Descartar"), "descartar"); no.addEventListener("click", cierre("descartada"));
+        acciones.appendChild(ok); acciones.appendChild(no);
+        if (x.tipo === "eliminacion" && x.de_existe) {
+          var del = iconizar(el("button", { type: "button", class: "btn danger" }, "Eliminar la cuenta"), "borrar");
+          del.addEventListener("click", function () {
+            pedirMaestra({
+              titulo: "Eliminar la cuenta de @" + x.de_usuario, boton: "Eliminar cuenta", peligro: true,
+              texto: "Se borra la cuenta y todos sus datos (seguidores, amistades, sesiones…). No se puede deshacer. Escribe la contraseña maestra para confirmar.",
+              ejecutar: function (m) { return api("admin_eliminar_cuenta", { p_id: x.id, p_maestra: m }); }
+            }).then(function (res) { if (res) cargar(); });
+          });
+          acciones.appendChild(del);
+        }
+      }
+      return el("article", { class: "sol-card" },
+        el("div", { class: "sol-cab" }, el("span", { class: "badge" }, TIPOS_SOL[x.tipo] || x.tipo),
+          x.estado !== "pendiente" ? el("span", { class: "badge " + (x.estado === "resuelta" ? "usada" : "") }, x.estado === "resuelta" ? "Resuelta" : "Descartada") : null,
+          el("span", { class: "muted" }, fmtFecha(x.creado))),
+        titulo,
+        el("p", { class: "sol-texto" }, x.texto),
+        el("div", { class: "muted sol-meta" }, (x.ip && x.ip !== "desconocida" ? "IP " + x.ip : "") + (x.cerrada_en ? (x.ip ? " · " : "") + "Cerrada " + fmtFecha(x.cerrada_en) : "")),
+        acciones.children.length ? acciones : null);
+    }
+    function cargar() {
+      api("admin_listar_solicitudes", { p_tipo: tipo, p_estado: estado, p_limite: 100 }).then(function (r) {
+        if (g !== generacion) return;
+        vaciar(lista);
+        if (!r.ok) { aviso.textContent = msg(r); return; }
+        var p = r.pendientes || {};
+        botonesTipo[""].b.textContent = "Todas" + ((p.reporte || 0) + (p.eliminacion || 0) + (p.recuperacion || 0) ? " (" + ((p.reporte || 0) + (p.eliminacion || 0) + (p.recuperacion || 0)) + ")" : "");
+        botonesTipo.reporte.b.textContent = "Reportes" + (p.reporte ? " (" + p.reporte + ")" : "");
+        botonesTipo.eliminacion.b.textContent = "Eliminación" + (p.eliminacion ? " (" + p.eliminacion + ")" : "");
+        botonesTipo.recuperacion.b.textContent = "Recuperación" + (p.recuperacion ? " (" + p.recuperacion + ")" : "");
+        marcarPendientes((p.reporte || 0) + (p.eliminacion || 0) + (p.recuperacion || 0));
+        if (!r.items.length) { lista.appendChild(el("p", { class: "muted" }, estado === "pendiente" ? "No hay solicitudes pendientes." : "No hay solicitudes cerradas.")); return; }
+        r.items.forEach(function (x) { lista.appendChild(tarjeta(x)); });
+      });
+    }
+    refrescar.addEventListener("click", function () { cargar(); });
+    var t = setInterval(function () { if (!document.hidden) cargar(); }, 20000);
+    limpiezas.push(function () { clearInterval(t); });
+    pintarFiltros(); cargar();
+  }
+
   var ACCIONES = {
     acceso_admin: "Entró al panel", crear_clave: "Creó una clave", ver_clave: "Vio una clave",
     borrar_clave: "Borró una clave", cuenta_creada: "Se creó una cuenta", consola: "Comando de consola",
     desbloquear: "Desbloqueó", borrar_registros: "Borró registros", borrar_registros_perfiles: "Borró registros de perfiles",
     suspender_cuenta: "Suspendió una cuenta", reactivar_cuenta: "Reactivó una cuenta",
     asignar_fundador: "Asignó el rol de Fundador", asignar_admin_web: "Hizo administrador de la página", quitar_admin_web: "Quitó administrador de la página",
-    crear_rol: "Creó un rol", editar_rol: "Editó un rol", borrar_rol: "Borró un rol", asignar_rol: "Dio un rol", quitar_rol: "Quitó un rol"
+    crear_rol: "Creó un rol", editar_rol: "Editó un rol", borrar_rol: "Borró un rol", asignar_rol: "Dio un rol", quitar_rol: "Quitó un rol",
+    cerrar_solicitud: "Cerró una solicitud", eliminar_cuenta: "Eliminó una cuenta"
   };
   function detalleTexto(d) {
     if (!d || typeof d !== "object") return "";
@@ -1436,6 +1549,8 @@
     if (d.etiqueta) partes.push(d.etiqueta);
     if (d.usuario) partes.push("usuario " + d.usuario);
     if (d.comando) partes.push("comando " + d.comando);
+    if (d.contra) partes.push("contra " + d.contra);
+    if (d.estado) partes.push(d.estado);
     if (d.cuenta_borrada) partes.push("cuenta borrada: " + d.cuenta_borrada);
     if (d.sesiones != null) partes.push(d.sesiones + " sesiones");
     if (d.bloqueos != null) partes.push(d.bloqueos + " bloqueos");
