@@ -167,6 +167,7 @@
     suspender: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     reactivar: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
     descartar: '<path d="M6 6l12 12M18 6L6 18"/>',
+    imagen: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>',
     cuenta_borrar: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.5 2.8-6 6.5-6 1.5 0 2.8.4 3.8 1.1"/><path d="M16 17l5 0"/>'
   };
   function iconizar(b, ic, tip) {
@@ -1471,6 +1472,37 @@
       Object.keys(botonesEstado).forEach(function (k) { var on = k === estado; botonesEstado[k].classList.toggle("activo", on); botonesEstado[k].setAttribute("aria-pressed", String(on)); });
     }
     c.appendChild(el("div", { class: "vista" }, el("div", { class: "barra-herramientas" }, barraTipo, barraEstado, refrescar), aviso, lista));
+    // Datos de contacto de una recuperación de cuenta (correo y teléfono obligatorios)
+    function contacto(x) {
+      if (!x.correo && !x.telefono) return null;
+      return el("div", { class: "sol-contacto" },
+        x.correo ? el("span", {}, el("span", { class: "muted" }, "Correo: "), el("strong", {}, x.correo)) : null,
+        x.telefono ? el("span", {}, el("span", { class: "muted" }, "Teléfono: "), el("strong", {}, x.telefono)) : null);
+    }
+    // Imágenes adjuntas: se piden solo al pulsar el botón (pueden pesar)
+    function galeria(x) {
+      var n = x.n_imagenes || 0; if (!n) return null;
+      var caja = el("div", { class: "sol-imagenes" });
+      var btn = iconizar(el("button", { type: "button", class: "btn secondary" }, "Ver imágenes (" + n + ")"), "imagen");
+      var abierto = false;
+      btn.addEventListener("click", function () {
+        if (abierto) { vaciar(caja); abierto = false; return; }
+        btn.disabled = true; aviso.textContent = "";
+        api("admin_imagenes_solicitud", { p_id: x.id }).then(function (r) {
+          btn.disabled = false;
+          if (!r.ok) { aviso.textContent = msg(r); return; }
+          vaciar(caja); abierto = true;
+          (r.imagenes || []).forEach(function (d) {
+            if (typeof d !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(d)) return;
+            var im = el("img", { alt: "Imagen adjunta", class: "sol-img", loading: "lazy" }); im.src = d;
+            var a = el("button", { type: "button", class: "sol-img-btn", "aria-label": "Ampliar imagen" }, im);
+            a.addEventListener("click", function () { a.classList.toggle("grande"); });
+            caja.appendChild(a);
+          });
+        });
+      });
+      return el("div", {}, btn, caja);
+    }
     function tarjeta(x) {
       var nombre = function (u) { return el("strong", {}, u ? "@" + u : "(cuenta borrada)"); };
       var titulo;
@@ -1510,6 +1542,8 @@
           el("span", { class: "muted" }, fmtFecha(x.creado))),
         titulo,
         el("p", { class: "sol-texto" }, x.texto),
+        contacto(x),
+        galeria(x),
         el("div", { class: "muted sol-meta" }, (x.ip && x.ip !== "desconocida" ? "IP " + x.ip : "") + (x.cerrada_en ? (x.ip ? " · " : "") + "Cerrada " + fmtFecha(x.cerrada_en) : "")),
         acciones.children.length ? acciones : null);
     }

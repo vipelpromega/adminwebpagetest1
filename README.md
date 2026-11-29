@@ -75,6 +75,7 @@ Animaciones de entrada/salida de tarjetas y cambio de página, selector de color
 
 ## Solicitudes
 La sección **Solicitudes** recibe lo que envían los usuarios de la página principal: **reportes** de usuarios, **pedidos de eliminar cuenta** (con su razón) y **recuperación de cuenta** (enviados desde el inicio de sesión). Se filtran por tipo y por Pendientes/Cerradas; junto al botón de la barra aparece el número de pendientes.
+- Las recuperaciones muestran el **correo y teléfono** de contacto; los reportes y recuperaciones con imágenes tienen el botón **Ver imágenes (n)** (se piden al servidor solo al pulsarlo; clic en una imagen para ampliarla).
 - *Marcar como resuelta* / *Descartar* cierran la solicitud (queda en Cerradas y en Registros).
 - En una eliminación, *Eliminar la cuenta* borra la cuenta y sus datos tras pedir la contraseña maestra (no funciona con la cuenta del Fundador).
 - Las **insignias de antigüedad** (1 día, 1 mes, 3 meses, 6 meses, 1 año, 3 años, 5 años o más) aparecen en Roles como «Insignia automática»: se dan solas según la antigüedad de la cuenta y no se asignan a mano.
