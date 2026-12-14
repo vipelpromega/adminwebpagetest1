@@ -67,6 +67,12 @@
       case "automatico": return "Las insignias de antigüedad se dan solas; no se asignan a mano.";
       case "fundador": return "No se puede eliminar la cuenta del Fundador.";
       case "estado": return "Estado no válido.";
+      case "nivel": return "Elige el nivel: Crítico o Moderado.";
+      case "titulo_vacio": return "Escribe un título.";
+      case "titulo_largo": return "El título es demasiado largo (máx. 80 caracteres).";
+      case "texto_vacio": return "Escribe una descripción.";
+      case "texto_largo": return "La descripción es demasiado larga (máx. 500 caracteres).";
+      case "maximo": return "Ya hay 6 advertencias activas. Retira alguna antes de enviar otra.";
       case "espera": return "Demasiados intentos. Espera " + (r.segundos || 60) + " s.";
       case "permiso": return "El servidor rechazó la petición.";
       case "sin_script": return "El servidor no está listo: falta ejecutar supabase/schema.sql en Supabase.";
@@ -93,6 +99,7 @@
     perfiles: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M18 14.2c2.3.3 3.8 2.2 3.8 4.8"/>',
     solicitudes: '<path d="M4 5h16v11H8l-4 4V5z"/><path d="M8 9.5h8M8 12.5h5"/>',
     roles: '<path d="M12 3l7 3v5c0 4.4-2.9 8.2-7 10-4.1-1.8-7-5.6-7-10V6l7-3z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+    mantenimiento: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3.5 17.5a1.8 1.8 0 0 0 2.5 2.5l5.8-5.8a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.2-.5-.5-2.2z"/>',
     registros: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
     red: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -373,6 +380,7 @@
     { id: "perfiles", nombre: "Perfiles", sub: "Claves, cuentas y lo que hacen", render: vistaPerfiles },
     { id: "solicitudes", nombre: "Solicitudes", sub: "Reportes, eliminación de cuentas y recuperación", render: vistaSolicitudes },
     { id: "roles", nombre: "Roles", sub: "Crear, editar y borrar roles", render: vistaRoles },
+    { id: "mantenimiento", nombre: "Mantenimiento", sub: "Advertencias para todos los usuarios", render: vistaMantenimiento },
     { id: "registros", nombre: "Registros", sub: "Historial de acciones", render: vistaRegistros },
     { id: "red", nombre: "Red", sub: "Intentos fallidos, bloqueos y latencia", render: vistaRed }
   ];
@@ -1575,7 +1583,8 @@
     suspender_cuenta: "Suspendió una cuenta", reactivar_cuenta: "Reactivó una cuenta",
     asignar_fundador: "Asignó el rol de Fundador", asignar_admin_web: "Hizo administrador de la página", quitar_admin_web: "Quitó administrador de la página",
     crear_rol: "Creó un rol", editar_rol: "Editó un rol", borrar_rol: "Borró un rol", asignar_rol: "Dio un rol", quitar_rol: "Quitó un rol",
-    cerrar_solicitud: "Cerró una solicitud", eliminar_cuenta: "Eliminó una cuenta"
+    cerrar_solicitud: "Cerró una solicitud", eliminar_cuenta: "Eliminó una cuenta",
+    enviar_advertencia: "Envió una advertencia", quitar_advertencia: "Retiró una advertencia"
   };
   function detalleTexto(d) {
     if (!d || typeof d !== "object") return "";
@@ -1687,6 +1696,102 @@
       pedirBorrado("Se borrarán todos los registros.", { p_ids: null, p_todos: true });
     });
     pintar(); cargar();
+  }
+
+  /* ---------- Mantenimiento: advertencias que se ven como iconos arriba a la derecha de la web ---------- */
+  var NIVELES = { critico: "Crítico", moderado: "Moderado" };
+  function vistaMantenimiento(c, g) {
+    var aviso = el("p", { class: "f-error", role: "alert" });
+    var lista = el("div", { class: "sol-lista" }, el("p", { class: "muted" }, "Cargando…"));
+    var enviar = el("button", { type: "button", class: "btn" }, "Enviar advertencia");
+    c.appendChild(el("section", { class: "card" },
+      el("h2", { class: "card-t" }, "Advertencias"),
+      el("p", { class: "muted" }, "Una advertencia aparece como un icono arriba a la derecha de toda la página (rojo = crítico, ámbar = moderado). Al pasar el cursor se ve su título y descripción. Máximo 6 a la vez."),
+      el("div", { class: "barra-herramientas" }, enviar), aviso, lista));
+
+    function cargar() {
+      api("admin_listar_advertencias").then(function (r) {
+        if (g !== generacion) return;
+        vaciar(lista);
+        if (!r.ok) { aviso.textContent = msg(r); return; }
+        aviso.textContent = "";
+        if (!r.items.length) { lista.appendChild(el("p", { class: "muted" }, "No hay advertencias activas.")); return; }
+        r.items.forEach(function (a) {
+          var quitar = iconizar(el("button", { type: "button", class: "btn secondary pequeno" }, "Retirar"), "borrar");
+          quitar.addEventListener("click", function () {
+            quitar.disabled = true;
+            api("admin_quitar_advertencia", { p_id: a.id }).then(function (x) {
+              if (g !== generacion) return;
+              if (!x.ok) { aviso.textContent = msg(x); quitar.disabled = false; return; }
+              cargar();
+            });
+          });
+          lista.appendChild(el("div", { class: "sol-card" },
+            el("div", { class: "sol-cab" },
+              el("span", { class: "badge " + (a.nivel === "critico" ? "usada bloqueo" : "") }, NIVELES[a.nivel] || a.nivel),
+              el("strong", { class: "sol-titulo" }, a.titulo),
+              el("span", { class: "muted nowrap" }, fmtFecha(a.creado))),
+            el("p", { class: "sol-texto" }, a.texto),
+            el("div", { class: "barra-herramientas" }, quitar)));
+        });
+      });
+    }
+
+    enviar.addEventListener("click", function () {
+      var abridor = document.activeElement;
+      var error = el("p", { class: "f-error", role: "alert" });
+      var nivel = el("select", { class: "f-select", id: "adv-nivel", "aria-label": "Categoría" },
+        el("option", { value: "critico" }, "Crítico"), el("option", { value: "moderado" }, "Moderado"));
+      nivel.value = "moderado";
+      var titulo = campoTexto({ id: "adv-titulo", max: 80, etiqueta: "Título" });
+      var texto = el("textarea", { class: "f-input f-area", id: "adv-texto", maxlength: "500", rows: "4", "aria-label": "Descripción", placeholder: "Descripción" });
+      var cuenta = el("span", { class: "muted" }, "0 / 500");
+      texto.addEventListener("input", function () { cuenta.textContent = texto.value.length + " / 500"; });
+      var si = el("button", { type: "submit", class: "btn" }, "Enviar");
+      var no = el("button", { type: "button", class: "btn secondary" }, "Cancelar");
+      var form = el("form", { class: "maestra-form", novalidate: true, autocomplete: "off" },
+        el("h2", { id: "adv-t" }, "Enviar advertencia"),
+        el("p", { class: "muted" }, "Se mostrará a todos los usuarios, también a los invitados, hasta que la retires."),
+        el("div", { class: "f-group" }, el("label", { class: "f-label", "for": "adv-nivel" }, "Categoría"), nivel),
+        titulo.grupo,
+        el("div", { class: "f-group" }, el("label", { class: "f-label", "for": "adv-texto" }, "Descripción"), el("div", { class: "f-box" }, texto), cuenta),
+        error, el("div", { class: "maestra-botones" }, no, si));
+      var tarjeta = el("div", { class: "modal maestra-tarjeta", role: "dialog", "aria-modal": "true", "aria-labelledby": "adv-t" }, form);
+      var fondo = el("div", { class: "modal-fondo maestra-fondo" }, tarjeta);
+      var ocupado = false;
+      function cerrar() {
+        window.removeEventListener("keydown", tecla, true);
+        quitarAnimado(fondo);
+        if (abridor && abridor.focus && document.body.contains(abridor)) abridor.focus();
+      }
+      function tecla(e) {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!ocupado) cerrar(); }
+        else if (e.key === "Tab") {
+          var f = [nivel, titulo.input, texto, no, si].filter(function (x) { return !x.disabled; });
+          var i = f.indexOf(document.activeElement);
+          if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+          else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+        }
+      }
+      window.addEventListener("keydown", tecla, true);
+      fondo.addEventListener("pointerdown", function (e) { if (e.target === fondo && !ocupado) cerrar(); });
+      no.addEventListener("click", function () { if (!ocupado) cerrar(); });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault(); error.textContent = "";
+        if (!titulo.input.value.trim()) { error.textContent = msg({ error: "titulo_vacio" }); titulo.input.focus(); return; }
+        if (!texto.value.trim()) { error.textContent = msg({ error: "texto_vacio" }); texto.focus(); return; }
+        ocupado = true; si.disabled = true; no.disabled = true;
+        api("admin_enviar_advertencia", { p_nivel: nivel.value, p_titulo: titulo.input.value, p_texto: texto.value }).then(function (r) {
+          ocupado = false; si.disabled = false; no.disabled = false;
+          if (!r.ok) { error.textContent = msg(r); return; }
+          cerrar();
+          if (g === generacion) cargar();
+        });
+      });
+      document.body.appendChild(fondo);
+      titulo.input.focus();
+    });
+    cargar();
   }
 
   /* ---------- Red ---------- */

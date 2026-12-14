@@ -13,7 +13,7 @@ Página aparte para **crear claves de registro** y ver el estado del sistema de 
 
 ## Secciones
 Panel · Estado (en vivo) · Autenticación (crear claves) · Perfiles (pestañas «Claves y cuentas» y «Registros de perfiles») ·
-Consola (comandos seguros) · Registros (con selección y borrado) · Red (intentos fallidos, bloqueos, latencia).
+Mantenimiento · Consola (comandos seguros) · Registros (con selección y borrado) · Red (intentos fallidos, bloqueos, latencia).
 
 ## Formato de la clave
 `INICIALES-HUELLA-ALEATORIO`, p. ej. `5952-464C-0F66-` + 8 grupos de 4 hex
@@ -80,3 +80,6 @@ La sección **Solicitudes** recibe lo que envían los usuarios de la página pri
 - En una eliminación, *Eliminar la cuenta* borra la cuenta y sus datos tras pedir la contraseña maestra (no funciona con la cuenta del Fundador).
 - Las **insignias de antigüedad** (1 día, 1 mes, 3 meses, 6 meses, 1 año, 3 años, 5 años o más) aparecen en Roles como «Insignia automática»: se dan solas según la antigüedad de la cuenta y no se asignan a mano.
 - Requiere volver a ejecutar `supabase/schema.sql` de la página principal.
+
+## Mantenimiento
+Categoría **Mantenimiento** → botón **Enviar advertencia**: abre una tarjeta flotante donde eliges la **categoría** (Crítico o Moderado) y escribes un **título** (máx. 80) y una **descripción** (máx. 500). La advertencia aparece como un icono arriba a la derecha de toda la página pública (triángulo rojo = crítico, círculo ámbar = moderado); al pasar el cursor se ve su título y descripción. Se ve también sin iniciar sesión. Máximo 6 activas; se retiran desde la misma pantalla (botón de la papelera). Enviar y retirar quedan en Registros. Requiere volver a ejecutar `supabase/schema.sql` de la página principal.

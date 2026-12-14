@@ -434,3 +434,4 @@ table.tabla { width: 100%; border-collapse: collapse; }
 .sol-img-btn.grande { cursor: zoom-out; }
 .sol-img-btn.grande .sol-img { max-width: 100%; max-height: 70vh; object-fit: contain; }
 .sol-img-btn.grande { flex-basis: 100%; }
+.f-area { height: auto; min-height: 84px; padding: 8px 10px; resize: vertical; width: 100%; box-sizing: border-box; }
