@@ -83,3 +83,6 @@ La sección **Solicitudes** recibe lo que envían los usuarios de la página pri
 
 ## Mantenimiento
 Categoría **Mantenimiento** → botón **Enviar advertencia**: abre una tarjeta flotante donde eliges la **categoría** (Crítico o Moderado) y escribes un **título** (máx. 80) y una **descripción** (máx. 500). La advertencia aparece como un icono arriba a la derecha de toda la página pública (triángulo rojo = crítico, círculo ámbar = moderado); al pasar el cursor se ve su título y descripción. Se ve también sin iniciar sesión. Máximo 6 activas; se retiran desde la misma pantalla (botón de la papelera). Enviar y retirar quedan en Registros. Requiere volver a ejecutar `supabase/schema.sql` de la página principal.
+
+### Mantenimiento → Actualizaciones
+Botón **Publicar actualización**: tarjeta flotante con título (80), descripción (2000) y fecha. Se muestran en Principal con el botón de iconos «Actualizaciones». La lista permite borrarlas (doble clic para confirmar). Requiere `admin_crear_actualizacion` / `admin_borrar_actualizacion` (schema.sql del repo público).

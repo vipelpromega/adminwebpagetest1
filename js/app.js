@@ -67,6 +67,7 @@
       case "automatico": return "Las insignias de antigüedad se dan solas; no se asignan a mano.";
       case "fundador": return "No se puede eliminar la cuenta del Fundador.";
       case "estado": return "Estado no válido.";
+      case "fecha": return "La fecha no es válida (entre 2020 y un año a partir de hoy).";
       case "nivel": return "Elige el nivel: Crítico o Moderado.";
       case "titulo_vacio": return "Escribe un título.";
       case "titulo_largo": return "El título es demasiado largo (máx. 80 caracteres).";
@@ -380,7 +381,7 @@
     { id: "perfiles", nombre: "Perfiles", sub: "Claves, cuentas y lo que hacen", render: vistaPerfiles },
     { id: "solicitudes", nombre: "Solicitudes", sub: "Reportes, eliminación de cuentas y recuperación", render: vistaSolicitudes },
     { id: "roles", nombre: "Roles", sub: "Crear, editar y borrar roles", render: vistaRoles },
-    { id: "mantenimiento", nombre: "Mantenimiento", sub: "Advertencias para todos los usuarios", render: vistaMantenimiento },
+    { id: "mantenimiento", nombre: "Mantenimiento", sub: "Advertencias y actualizaciones para todos los usuarios", render: vistaMantenimiento },
     { id: "registros", nombre: "Registros", sub: "Historial de acciones", render: vistaRegistros },
     { id: "red", nombre: "Red", sub: "Intentos fallidos, bloqueos y latencia", render: vistaRed }
   ];
@@ -1584,7 +1585,8 @@
     asignar_fundador: "Asignó el rol de Fundador", asignar_admin_web: "Hizo administrador de la página", quitar_admin_web: "Quitó administrador de la página",
     crear_rol: "Creó un rol", editar_rol: "Editó un rol", borrar_rol: "Borró un rol", asignar_rol: "Dio un rol", quitar_rol: "Quitó un rol",
     cerrar_solicitud: "Cerró una solicitud", eliminar_cuenta: "Eliminó una cuenta",
-    enviar_advertencia: "Envió una advertencia", quitar_advertencia: "Retiró una advertencia"
+    enviar_advertencia: "Envió una advertencia", quitar_advertencia: "Retiró una advertencia",
+    crear_actualizacion: "Publicó una actualización", borrar_actualizacion: "Borró una actualización"
   };
   function detalleTexto(d) {
     if (!d || typeof d !== "object") return "";
@@ -1736,6 +1738,99 @@
         });
       });
     }
+
+    /* ----- Actualizaciones (novedades que se ven en Principal → botón «Actualizaciones») ----- */
+    var avisoAct = el("p", { class: "f-error", role: "alert" });
+    var listaAct = el("div", { class: "sol-lista" }, el("p", { class: "muted" }, "Cargando…"));
+    var publicar = el("button", { type: "button", class: "btn" }, "Publicar actualización");
+    c.appendChild(el("section", { class: "card" },
+      el("h2", { class: "card-t" }, "Actualizaciones"),
+      el("p", { class: "muted" }, "Novedades de la página con título, descripción y fecha. Se ven en Principal con el botón de iconos «Actualizaciones»."),
+      el("div", { class: "barra-herramientas" }, publicar), avisoAct, listaAct));
+    function fechaCorta(d) {
+      var p = String(d).split("-"), x = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+      return isNaN(x) ? String(d) : x.toLocaleDateString("es-ES", { dateStyle: "long", timeZone: "UTC" });
+    }
+    function cargarAct() {
+      api("actualizaciones_lista").then(function (r) {
+        if (g !== generacion) return;
+        vaciar(listaAct);
+        if (!r.ok) { avisoAct.textContent = msg(r); return; }
+        avisoAct.textContent = "";
+        if (!r.items.length) { listaAct.appendChild(el("p", { class: "muted" }, "No hay actualizaciones publicadas.")); return; }
+        r.items.forEach(function (u) {
+          var borrar = iconizar(el("button", { type: "button", class: "btn secondary pequeno" }, "Borrar"), "borrar");
+          borrar.addEventListener("click", function () {
+            if (!borrar.dataset.seguro) { borrar.dataset.seguro = "1"; rotular(borrar, "Pulsa otra vez para borrar"); return; }
+            borrar.disabled = true;
+            api("admin_borrar_actualizacion", { p_id: u.id }).then(function (x) {
+              if (g !== generacion) return;
+              if (!x.ok) { avisoAct.textContent = msg(x); borrar.disabled = false; return; }
+              cargarAct();
+            });
+          });
+          listaAct.appendChild(el("div", { class: "sol-card" },
+            el("div", { class: "sol-cab" }, el("strong", { class: "sol-titulo" }, u.titulo), el("span", { class: "muted nowrap" }, fechaCorta(u.fecha))),
+            el("p", { class: "sol-texto" }, u.texto),
+            el("div", { class: "barra-herramientas" }, borrar)));
+        });
+      });
+    }
+    publicar.addEventListener("click", function () {
+      var abridor = document.activeElement;
+      var error = el("p", { class: "f-error", role: "alert" });
+      var titulo = campoTexto({ id: "act-titulo", max: 80, etiqueta: "Título" });
+      var texto = el("textarea", { class: "f-input f-area", id: "act-texto", maxlength: "2000", rows: "5", "aria-label": "Descripción", placeholder: "Descripción" });
+      var cuenta = el("span", { class: "muted" }, "0 / 2000");
+      texto.addEventListener("input", function () { cuenta.textContent = texto.value.length + " / 2000"; });
+      var hoy = new Date(); var iso = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-" + String(hoy.getDate()).padStart(2, "0");
+      var fecha = el("input", { class: "f-input", id: "act-fecha", type: "date", value: iso, min: "2020-01-01", "aria-label": "Fecha" });
+      var si = el("button", { type: "submit", class: "btn" }, "Publicar");
+      var no = el("button", { type: "button", class: "btn secondary" }, "Cancelar");
+      var form = el("form", { class: "maestra-form", novalidate: true, autocomplete: "off" },
+        el("h2", { id: "act-t" }, "Publicar actualización"),
+        el("p", { class: "muted" }, "Se verá en Principal, también para los invitados."),
+        titulo.grupo,
+        el("div", { class: "f-group" }, el("label", { class: "f-label", "for": "act-texto" }, "Descripción"), el("div", { class: "f-box" }, texto), cuenta),
+        el("div", { class: "f-group" }, el("label", { class: "f-label", "for": "act-fecha" }, "Fecha"), el("div", { class: "f-box" }, fecha)),
+        error, el("div", { class: "maestra-botones" }, no, si));
+      var tarjeta = el("div", { class: "modal maestra-tarjeta", role: "dialog", "aria-modal": "true", "aria-labelledby": "act-t" }, form);
+      var fondo = el("div", { class: "modal-fondo maestra-fondo" }, tarjeta);
+      var ocupado = false;
+      function cerrar() {
+        window.removeEventListener("keydown", tecla, true);
+        quitarAnimado(fondo);
+        if (abridor && abridor.focus && document.body.contains(abridor)) abridor.focus();
+      }
+      function tecla(e) {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!ocupado) cerrar(); }
+        else if (e.key === "Tab") {
+          var f = [titulo.input, texto, fecha, no, si].filter(function (x) { return !x.disabled; });
+          var i = f.indexOf(document.activeElement);
+          if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+          else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+        }
+      }
+      window.addEventListener("keydown", tecla, true);
+      fondo.addEventListener("pointerdown", function (e) { if (e.target === fondo && !ocupado) cerrar(); });
+      no.addEventListener("click", function () { if (!ocupado) cerrar(); });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault(); error.textContent = "";
+        if (!titulo.input.value.trim()) { error.textContent = msg({ error: "titulo_vacio" }); titulo.input.focus(); return; }
+        if (!texto.value.trim()) { error.textContent = msg({ error: "texto_vacio" }); texto.focus(); return; }
+        if (!fecha.value) { error.textContent = msg({ error: "fecha" }); fecha.focus(); return; }
+        ocupado = true; si.disabled = true; no.disabled = true;
+        api("admin_crear_actualizacion", { p_titulo: titulo.input.value, p_texto: texto.value, p_fecha: fecha.value }).then(function (r) {
+          ocupado = false; si.disabled = false; no.disabled = false;
+          if (!r.ok) { error.textContent = msg(r); return; }
+          cerrar();
+          if (g === generacion) cargarAct();
+        });
+      });
+      document.body.appendChild(fondo);
+      titulo.input.focus();
+    });
+    cargarAct();
 
     enviar.addEventListener("click", function () {
       var abridor = document.activeElement;
