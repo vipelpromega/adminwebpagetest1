@@ -1105,7 +1105,7 @@
 
     c.appendChild(el("div", { class: "vista" },
       el("p", { class: "muted" }, "Lo que hacen las cuentas: ingresos, cambios y cierres de sesión, con su país y hora."),
-      el("div", { class: "barra-herramientas" }, el("div", { class: "f-box" }, buscar.input), btnAct, btnSel, btnTodos, btnBorrarSel, btnBorrarTodos, cuenta),
+      el("div", { class: "barra-herramientas" }, el("div", { class: "f-box" }, buscar.input), btnAct, btnSel, btnTodos, btnBorrarSel, btnBorrarTodos, cuenta, el("p", { class: "f-hint" }, "Para viñetas empieza cada línea con «- » o «* ».")),
       aviso, thEl, el("div", { class: "mas-fila" }, masBtn)));
 
     function visibles() {
@@ -1745,11 +1745,11 @@
     var publicar = el("button", { type: "button", class: "btn" }, "Publicar actualización");
     c.appendChild(el("section", { class: "card" },
       el("h2", { class: "card-t" }, "Actualizaciones"),
-      el("p", { class: "muted" }, "Novedades de la página con título, descripción y fecha. Se ven en Principal con el botón de iconos «Actualizaciones»."),
+      el("p", { class: "muted" }, "Novedades de la página con título y descripción (la fecha y hora se ponen al publicar). Se ven en Principal con el botón de iconos «Actualizaciones»."),
       el("div", { class: "barra-herramientas" }, publicar), avisoAct, listaAct));
     function fechaCorta(d) {
-      var p = String(d).split("-"), x = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
-      return isNaN(x) ? String(d) : x.toLocaleDateString("es-ES", { dateStyle: "long", timeZone: "UTC" });
+      var x = new Date(d);
+      return isNaN(x) ? "" : x.toLocaleString("es-ES", { dateStyle: "long", timeStyle: "short" });
     }
     function cargarAct() {
       api("actualizaciones_lista").then(function (r) {
@@ -1770,7 +1770,7 @@
             });
           });
           listaAct.appendChild(el("div", { class: "sol-card" },
-            el("div", { class: "sol-cab" }, el("strong", { class: "sol-titulo" }, u.titulo), el("span", { class: "muted nowrap" }, fechaCorta(u.fecha))),
+            el("div", { class: "sol-cab" }, el("strong", { class: "sol-titulo" }, u.titulo), el("span", { class: "muted nowrap" }, fechaCorta(u.creado || u.fecha))),
             el("p", { class: "sol-texto" }, u.texto),
             el("div", { class: "barra-herramientas" }, borrar)));
         });
@@ -1783,16 +1783,13 @@
       var texto = el("textarea", { class: "f-input f-area", id: "act-texto", maxlength: "2000", rows: "5", "aria-label": "Descripción", placeholder: "Descripción" });
       var cuenta = el("span", { class: "muted" }, "0 / 2000");
       texto.addEventListener("input", function () { cuenta.textContent = texto.value.length + " / 2000"; });
-      var hoy = new Date(); var iso = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-" + String(hoy.getDate()).padStart(2, "0");
-      var fecha = el("input", { class: "f-input", id: "act-fecha", type: "date", value: iso, min: "2020-01-01", "aria-label": "Fecha" });
       var si = el("button", { type: "submit", class: "btn" }, "Publicar");
       var no = el("button", { type: "button", class: "btn secondary" }, "Cancelar");
       var form = el("form", { class: "maestra-form", novalidate: true, autocomplete: "off" },
         el("h2", { id: "act-t" }, "Publicar actualización"),
-        el("p", { class: "muted" }, "Se verá en Principal, también para los invitados."),
+        el("p", { class: "muted" }, "Se verá en Principal, también para los invitados. La fecha y la hora se ponen solas al publicar."),
         titulo.grupo,
         el("div", { class: "f-group" }, el("label", { class: "f-label", "for": "act-texto" }, "Descripción"), el("div", { class: "f-box" }, texto), cuenta),
-        el("div", { class: "f-group" }, el("label", { class: "f-label", "for": "act-fecha" }, "Fecha"), el("div", { class: "f-box" }, fecha)),
         error, el("div", { class: "maestra-botones" }, no, si));
       var tarjeta = el("div", { class: "modal maestra-tarjeta", role: "dialog", "aria-modal": "true", "aria-labelledby": "act-t" }, form);
       var fondo = el("div", { class: "modal-fondo maestra-fondo" }, tarjeta);
@@ -1805,7 +1802,7 @@
       function tecla(e) {
         if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!ocupado) cerrar(); }
         else if (e.key === "Tab") {
-          var f = [titulo.input, texto, fecha, no, si].filter(function (x) { return !x.disabled; });
+          var f = [titulo.input, texto, no, si].filter(function (x) { return !x.disabled; });
           var i = f.indexOf(document.activeElement);
           if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
           else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
@@ -1818,9 +1815,8 @@
         e.preventDefault(); error.textContent = "";
         if (!titulo.input.value.trim()) { error.textContent = msg({ error: "titulo_vacio" }); titulo.input.focus(); return; }
         if (!texto.value.trim()) { error.textContent = msg({ error: "texto_vacio" }); texto.focus(); return; }
-        if (!fecha.value) { error.textContent = msg({ error: "fecha" }); fecha.focus(); return; }
         ocupado = true; si.disabled = true; no.disabled = true;
-        api("admin_crear_actualizacion", { p_titulo: titulo.input.value, p_texto: texto.value, p_fecha: fecha.value }).then(function (r) {
+        api("admin_crear_actualizacion", { p_titulo: titulo.input.value, p_texto: texto.value }).then(function (r) {
           ocupado = false; si.disabled = false; no.disabled = false;
           if (!r.ok) { error.textContent = msg(r); return; }
           cerrar();
