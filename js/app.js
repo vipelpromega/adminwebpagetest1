@@ -381,7 +381,7 @@
     { id: "perfiles", nombre: "Perfiles", sub: "Claves, cuentas y lo que hacen", render: vistaPerfiles },
     { id: "solicitudes", nombre: "Solicitudes", sub: "Reportes, eliminación de cuentas y recuperación", render: vistaSolicitudes },
     { id: "roles", nombre: "Roles", sub: "Crear, editar y borrar roles", render: vistaRoles },
-    { id: "mantenimiento", nombre: "Mantenimiento", sub: "Advertencias y actualizaciones para todos los usuarios", render: vistaMantenimiento },
+    { id: "mantenimiento", nombre: "Mantenimiento", sub: "Advertencias y novedades para todos los usuarios", render: vistaMantenimiento },
     { id: "registros", nombre: "Registros", sub: "Historial de acciones", render: vistaRegistros },
     { id: "red", nombre: "Red", sub: "Intentos fallidos, bloqueos y latencia", render: vistaRed }
   ];
@@ -1586,7 +1586,7 @@
     crear_rol: "Creó un rol", editar_rol: "Editó un rol", borrar_rol: "Borró un rol", asignar_rol: "Dio un rol", quitar_rol: "Quitó un rol",
     cerrar_solicitud: "Cerró una solicitud", eliminar_cuenta: "Eliminó una cuenta",
     enviar_advertencia: "Envió una advertencia", quitar_advertencia: "Retiró una advertencia",
-    crear_actualizacion: "Publicó una actualización", borrar_actualizacion: "Borró una actualización"
+    crear_actualizacion: "Publicó una novedad", borrar_actualizacion: "Borró una novedad"
   };
   function detalleTexto(d) {
     if (!d || typeof d !== "object") return "";
@@ -1739,13 +1739,13 @@
       });
     }
 
-    /* ----- Actualizaciones (novedades que se ven en Principal → botón «Actualizaciones») ----- */
+    /* ----- Actualizaciones (se ven en Principal → botón «Novedades») ----- */
     var avisoAct = el("p", { class: "f-error", role: "alert" });
     var listaAct = el("div", { class: "sol-lista" }, el("p", { class: "muted" }, "Cargando…"));
-    var publicar = el("button", { type: "button", class: "btn" }, "Publicar actualización");
+    var publicar = el("button", { type: "button", class: "btn" }, "Publicar novedad");
     c.appendChild(el("section", { class: "card" },
-      el("h2", { class: "card-t" }, "Actualizaciones"),
-      el("p", { class: "muted" }, "Novedades de la página con título y descripción (la fecha y hora se ponen al publicar). Se ven en Principal con el botón de iconos «Actualizaciones»."),
+      el("h2", { class: "card-t" }, "Novedades"),
+      el("p", { class: "muted" }, "Novedades de la web con título y descripción (la fecha y hora se ponen al publicar). Se ven en Principal con el botón de iconos «Novedades»."),
       el("div", { class: "barra-herramientas" }, publicar), avisoAct, listaAct));
     function fechaCorta(d) {
       var x = new Date(d);
@@ -1757,7 +1757,7 @@
         vaciar(listaAct);
         if (!r.ok) { avisoAct.textContent = msg(r); return; }
         avisoAct.textContent = "";
-        if (!r.items.length) { listaAct.appendChild(el("p", { class: "muted" }, "No hay actualizaciones publicadas.")); return; }
+        if (!r.items.length) { listaAct.appendChild(el("p", { class: "muted" }, "No hay novedades publicadas.")); return; }
         r.items.forEach(function (u) {
           var borrar = iconizar(el("button", { type: "button", class: "btn secondary pequeno" }, "Borrar"), "borrar");
           borrar.addEventListener("click", function () {
@@ -1786,7 +1786,7 @@
       var si = el("button", { type: "submit", class: "btn" }, "Publicar");
       var no = el("button", { type: "button", class: "btn secondary" }, "Cancelar");
       var form = el("form", { class: "maestra-form", novalidate: true, autocomplete: "off" },
-        el("h2", { id: "act-t" }, "Publicar actualización"),
+        el("h2", { id: "act-t" }, "Publicar novedad"),
         el("p", { class: "muted" }, "Se verá en Principal, también para los invitados. La fecha y la hora se ponen solas al publicar."),
         titulo.grupo,
         el("div", { class: "f-group" }, el("label", { class: "f-label", "for": "act-texto" }, "Descripción"), el("div", { class: "f-box" }, texto), cuenta),
