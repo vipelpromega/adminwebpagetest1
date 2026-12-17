@@ -67,6 +67,7 @@
       case "automatico": return "Las insignias de antigüedad se dan solas; no se asignan a mano.";
       case "fundador": return "No se puede eliminar la cuenta del Fundador.";
       case "estado": return "Estado no válido.";
+      case "cuenta_bot": return "Es la cuenta del bot oficial: no se puede modificar.";
       case "fecha": return "La fecha no es válida (entre 2020 y un año a partir de hoy).";
       case "nivel": return "Elige el nivel: Crítico o Moderado.";
       case "titulo_vacio": return "Escribe un título.";
