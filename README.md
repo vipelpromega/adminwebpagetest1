@@ -1,6 +1,6 @@
 # Panel de administración (privado)
 
-Página aparte para **crear claves de registro** y ver el estado del sistema de `webpagebetatest1`.
+Página aparte para **crear claves de registro** y ver el estado del sistema de `dbflbeta1`.
 **Este repositorio debe ser PRIVADO.**
 
 ## Cómo se protege
